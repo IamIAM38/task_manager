@@ -1,3 +1,24 @@
+from datetime import datetime
+
+
+def read_deadline():
+    while True:
+        deadline = input("Срок сдачи (ДД.ММ.ГГГГ): ").strip()
+        if not deadline:
+            return "Не указан"
+
+        try:
+            date = datetime.strptime(deadline, "%d.%m.%Y")
+        except ValueError:
+            print("Введи существующую дату, например 09.12.2026.")
+            continue
+
+        if date.strftime("%d.%m.%Y") == deadline:
+            return deadline
+
+        print("Используй формат ДД.ММ.ГГГГ, например 09.12.2026.")
+
+
 tasks = []
 
 while True:
@@ -25,7 +46,7 @@ while True:
             continue
 
         subject = input("Предмет: ").strip() or "Не указан"
-        deadline = input("Срок сдачи (ДД.ММ.ГГГГ): ").strip() or "Не указан"
+        deadline = read_deadline()
 
         tasks.append({
             "title": title,
