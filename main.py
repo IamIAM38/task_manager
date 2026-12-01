@@ -13,15 +13,29 @@ while True:
             print("Заданий пока нет.")
         else:
             for number, task in enumerate(tasks, start=1):
-                print(f"{number}. {task}")
+                print(
+                    f"{number}. {task['title']} | "
+                    f"Предмет: {task['subject']} | Срок: {task['deadline']}"
+                )
+
     elif choice == "2":
         title = input("Название задания: ").strip()
-        if title:
-            tasks.append(title)
-            print("Задание добавлено.")
-        else:
+        if not title:
             print("Введи название задания.")
+            continue
+
+        subject = input("Предмет: ").strip() or "Не указан"
+        deadline = input("Срок сдачи (ДД.ММ.ГГГГ): ").strip() or "Не указан"
+
+        tasks.append({
+            "title": title,
+            "subject": subject,
+            "deadline": deadline,
+        })
+        print("Задание добавлено.")
+
     elif choice == "0":
         break
+
     else:
         print("Введи 1, 2 или 0.")
