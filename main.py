@@ -58,6 +58,26 @@ def show_tasks(tasks):
         )
 
 
+def select_task(tasks):
+    show_tasks(tasks)
+    if not tasks:
+        return None
+
+    try:
+        number = int(input("Номер задания (0 — отмена): ").strip())
+    except ValueError:
+        print("Введи номер задания.")
+        return None
+
+    if number == 0:
+        return None
+    if not 1 <= number <= len(tasks):
+        print("Задания с таким номером нет.")
+        return None
+
+    return number - 1
+
+
 try:
     tasks = load_tasks()
 except (OSError, ValueError):
@@ -70,6 +90,7 @@ while True:
     print("1. Показать задания")
     print("2. Добавить задание")
     print("3. Редактировать задание")
+    print("4. Удалить задание")
     print("0. Выйти")
 
     choice = input("Выбери пункт: ").strip()
@@ -98,23 +119,11 @@ while True:
         print("Задание добавлено.")
 
     elif choice == "3":
-        show_tasks(tasks)
-        if not tasks:
+        index = select_task(tasks)
+        if index is None:
             continue
 
-        try:
-            number = int(input("Номер задания (0 — отмена): ").strip())
-        except ValueError:
-            print("Введи номер задания.")
-            continue
-
-        if number == 0:
-            continue
-        if not 1 <= number <= len(tasks):
-            print("Задания с таким номером нет.")
-            continue
-
-        task = tasks[number - 1]
+        task = tasks[index]
         print("Enter оставляет прежнее значение. Минус убирает предмет или срок.")
 
         title = input(f"Название [{task['title']}]: ").strip() or task["title"]
@@ -124,7 +133,7 @@ while True:
 
         deadline = read_deadline(task["deadline"])
         new_tasks = tasks.copy()
-        new_tasks[number - 1] = {
+        new_tasks[index] = {
             **task,
             "title": title,
             "subject": subject,
@@ -140,8 +149,31 @@ while True:
         tasks = new_tasks
         print("Задание изменено.")
 
+    elif choice == "4":
+        index = select_task(tasks)
+        if index is None:
+            continue
+
+        title = tasks[index]["title"]
+        answer = input(f"Удалить «{title}»? (д/н): ").strip().lower()
+        if answer != "д":
+            print("Удаление отменено.")
+            continue
+
+        new_tasks = tasks.copy()
+        del new_tasks[index]
+
+        try:
+            save_tasks(new_tasks)
+        except OSError:
+            print("Не удалось сохранить список после удаления.")
+            continue
+
+        tasks = new_tasks
+        print("Задание удалено.")
+
     elif choice == "0":
         break
 
     else:
-        print("Введи 1, 2, 3 или 0.")
+        print("Введи 1, 2, 3, 4 или 0.")
