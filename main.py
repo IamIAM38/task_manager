@@ -46,6 +46,10 @@ def read_deadline(current=None):
         print("Используй формат ДД.ММ.ГГГГ, например 09.12.2026.")
 
 
+def task_status(task):
+    return "Выполнено" if task.get("completed", False) else "В работе"
+
+
 def show_tasks(tasks):
     if not tasks:
         print("Заданий пока нет.")
@@ -53,8 +57,8 @@ def show_tasks(tasks):
 
     for number, task in enumerate(tasks, start=1):
         print(
-            f"{number}. {task['title']} | "
-            f"Предмет: {task['subject']} | Срок: {task['deadline']}"
+            f"{number}. {task['title']} | Предмет: {task['subject']} | "
+            f"Срок: {task['deadline']} | Статус: {task_status(task)}"
         )
 
 
@@ -91,6 +95,7 @@ while True:
     print("2. Добавить задание")
     print("3. Редактировать задание")
     print("4. Удалить задание")
+    print("5. Изменить статус задания")
     print("0. Выйти")
 
     choice = input("Выбери пункт: ").strip()
@@ -106,7 +111,12 @@ while True:
 
         subject = input("Предмет: ").strip() or "Не указан"
         deadline = read_deadline()
-        task = {"title": title, "subject": subject, "deadline": deadline}
+        task = {
+            "title": title,
+            "subject": subject,
+            "deadline": deadline,
+            "completed": False,
+        }
         new_tasks = tasks + [task]
 
         try:
@@ -172,8 +182,27 @@ while True:
         tasks = new_tasks
         print("Задание удалено.")
 
+    elif choice == "5":
+        index = select_task(tasks)
+        if index is None:
+            continue
+
+        task = tasks[index]
+        updated_task = {**task, "completed": not task.get("completed", False)}
+        new_tasks = tasks.copy()
+        new_tasks[index] = updated_task
+
+        try:
+            save_tasks(new_tasks)
+        except OSError:
+            print("Не удалось сохранить статус.")
+            continue
+
+        tasks = new_tasks
+        print(f"Новый статус: {task_status(updated_task)}.")
+
     elif choice == "0":
         break
 
     else:
-        print("Введи 1, 2, 3, 4 или 0.")
+        print("Введи 1, 2, 3, 4, 5 или 0.")
