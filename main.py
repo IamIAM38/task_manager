@@ -50,16 +50,24 @@ def task_status(task):
     return "Выполнено" if task.get("completed", False) else "В работе"
 
 
-def show_tasks(tasks):
+def show_tasks(tasks, completed=None):
     if not tasks:
         print("Заданий пока нет.")
         return
 
+    shown = False
     for number, task in enumerate(tasks, start=1):
+        if completed is not None and task.get("completed", False) != completed:
+            continue
+
         print(
             f"{number}. {task['title']} | Предмет: {task['subject']} | "
             f"Срок: {task['deadline']} | Статус: {task_status(task)}"
         )
+        shown = True
+
+    if not shown:
+        print("Заданий с таким статусом нет.")
 
 
 def select_task(tasks):
@@ -96,6 +104,7 @@ while True:
     print("3. Редактировать задание")
     print("4. Удалить задание")
     print("5. Изменить статус задания")
+    print("6. Показать задания по статусу")
     print("0. Выйти")
 
     choice = input("Выбери пункт: ").strip()
@@ -201,8 +210,18 @@ while True:
         tasks = new_tasks
         print(f"Новый статус: {task_status(updated_task)}.")
 
+    elif choice == "6":
+        status = input("1 — в работе, 2 — выполнено, 0 — отмена: ").strip()
+        if status == "0":
+            continue
+        if status not in ("1", "2"):
+            print("Введи 1, 2 или 0.")
+            continue
+
+        show_tasks(tasks, completed=(status == "2"))
+
     elif choice == "0":
         break
 
     else:
-        print("Введи 1, 2, 3, 4, 5 или 0.")
+        print("Введи 1, 2, 3, 4, 5, 6 или 0.")
