@@ -50,7 +50,7 @@ def task_status(task):
     return "Выполнено" if task.get("completed", False) else "В работе"
 
 
-def show_tasks(tasks, completed=None):
+def show_tasks(tasks, completed=None, subject=None):
     if not tasks:
         print("Заданий пока нет.")
         return
@@ -58,6 +58,8 @@ def show_tasks(tasks, completed=None):
     shown = False
     for number, task in enumerate(tasks, start=1):
         if completed is not None and task.get("completed", False) != completed:
+            continue
+        if subject is not None and task["subject"].casefold() != subject.casefold():
             continue
 
         print(
@@ -67,7 +69,10 @@ def show_tasks(tasks, completed=None):
         shown = True
 
     if not shown:
-        print("Заданий с таким статусом нет.")
+        if subject is not None:
+            print("Заданий по этому предмету нет.")
+        else:
+            print("Заданий с таким статусом нет.")
 
 
 def select_task(tasks):
@@ -105,6 +110,7 @@ while True:
     print("4. Удалить задание")
     print("5. Изменить статус задания")
     print("6. Показать задания по статусу")
+    print("7. Показать задания по предмету")
     print("0. Выйти")
 
     choice = input("Выбери пункт: ").strip()
@@ -220,8 +226,13 @@ while True:
 
         show_tasks(tasks, completed=(status == "2"))
 
+    elif choice == "7":
+        subject = input("Название предмета (Enter — отмена): ").strip()
+        if subject:
+            show_tasks(tasks, subject=subject)
+
     elif choice == "0":
         break
 
     else:
-        print("Введи 1, 2, 3, 4, 5, 6 или 0.")
+        print("Введи 1, 2, 3, 4, 5, 6, 7 или 0.")
