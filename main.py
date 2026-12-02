@@ -1,5 +1,5 @@
 import json
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 
 
@@ -35,12 +35,12 @@ def read_deadline(current=None):
             return "Не указан"
 
         try:
-            date = datetime.strptime(deadline, "%d.%m.%Y")
+            parsed_date = datetime.strptime(deadline, "%d.%m.%Y")
         except ValueError:
             print("Введи существующую дату, например 09.12.2026.")
             continue
 
-        if date.strftime("%d.%m.%Y") == deadline:
+        if parsed_date.strftime("%d.%m.%Y") == deadline:
             return deadline
 
         print("Используй формат ДД.ММ.ГГГГ, например 09.12.2026.")
@@ -50,16 +50,31 @@ def task_status(task):
     return "Выполнено" if task.get("completed", False) else "В работе"
 
 
-def show_tasks(tasks, completed=None, subject=None):
+def is_overdue(task, today):
+    if task.get("completed", False) or task["deadline"] == "Не указан":
+        return False
+
+    try:
+        deadline = datetime.strptime(task["deadline"], "%d.%m.%Y").date()
+    except ValueError:
+        return False
+
+    return deadline < today
+
+
+def show_tasks(tasks, completed=None, subject=None, overdue=False):
     if not tasks:
         print("Заданий пока нет.")
         return
 
+    today = date.today()
     shown = False
     for number, task in enumerate(tasks, start=1):
         if completed is not None and task.get("completed", False) != completed:
             continue
         if subject is not None and task["subject"].casefold() != subject.casefold():
+            continue
+        if overdue and not is_overdue(task, today):
             continue
 
         print(
@@ -69,7 +84,9 @@ def show_tasks(tasks, completed=None, subject=None):
         shown = True
 
     if not shown:
-        if subject is not None:
+        if overdue:
+            print("Просроченных заданий нет.")
+        elif subject is not None:
             print("Заданий по этому предмету нет.")
         else:
             print("Заданий с таким статусом нет.")
@@ -111,6 +128,7 @@ while True:
     print("5. Изменить статус задания")
     print("6. Показать задания по статусу")
     print("7. Показать задания по предмету")
+    print("8. Показать просроченные задания")
     print("0. Выйти")
 
     choice = input("Выбери пункт: ").strip()
@@ -231,8 +249,11 @@ while True:
         if subject:
             show_tasks(tasks, subject=subject)
 
+    elif choice == "8":
+        show_tasks(tasks, overdue=True)
+
     elif choice == "0":
         break
 
     else:
-        print("Введи 1, 2, 3, 4, 5, 6, 7 или 0.")
+        print("Введи 1, 2, 3, 4, 5, 6, 7, 8 или 0.")
