@@ -22,10 +22,16 @@ def save_tasks(tasks):
     temp_file.replace(TASKS_FILE)
 
 
-def read_deadline():
+def read_deadline(current=None):
+    prompt = "Срок сдачи (ДД.ММ.ГГГГ): "
+    if current is not None:
+        prompt = f"Срок сдачи [{current}]: "
+
     while True:
-        deadline = input("Срок сдачи (ДД.ММ.ГГГГ): ").strip()
+        deadline = input(prompt).strip()
         if not deadline:
+            return current if current is not None else "Не указан"
+        if deadline == "-" and current is not None:
             return "Не указан"
 
         try:
@@ -40,6 +46,18 @@ def read_deadline():
         print("Используй формат ДД.ММ.ГГГГ, например 09.12.2026.")
 
 
+def show_tasks(tasks):
+    if not tasks:
+        print("Заданий пока нет.")
+        return
+
+    for number, task in enumerate(tasks, start=1):
+        print(
+            f"{number}. {task['title']} | "
+            f"Предмет: {task['subject']} | Срок: {task['deadline']}"
+        )
+
+
 try:
     tasks = load_tasks()
 except (OSError, ValueError):
@@ -51,19 +69,13 @@ while True:
     print("\nМенеджер учебных задач")
     print("1. Показать задания")
     print("2. Добавить задание")
+    print("3. Редактировать задание")
     print("0. Выйти")
 
     choice = input("Выбери пункт: ").strip()
 
     if choice == "1":
-        if not tasks:
-            print("Заданий пока нет.")
-        else:
-            for number, task in enumerate(tasks, start=1):
-                print(
-                    f"{number}. {task['title']} | "
-                    f"Предмет: {task['subject']} | Срок: {task['deadline']}"
-                )
+        show_tasks(tasks)
 
     elif choice == "2":
         title = input("Название задания: ").strip()
@@ -73,12 +85,8 @@ while True:
 
         subject = input("Предмет: ").strip() or "Не указан"
         deadline = read_deadline()
-
-        new_tasks = tasks + [{
-            "title": title,
-            "subject": subject,
-            "deadline": deadline,
-        }]
+        task = {"title": title, "subject": subject, "deadline": deadline}
+        new_tasks = tasks + [task]
 
         try:
             save_tasks(new_tasks)
@@ -89,8 +97,51 @@ while True:
         tasks = new_tasks
         print("Задание добавлено.")
 
+    elif choice == "3":
+        show_tasks(tasks)
+        if not tasks:
+            continue
+
+        try:
+            number = int(input("Номер задания (0 — отмена): ").strip())
+        except ValueError:
+            print("Введи номер задания.")
+            continue
+
+        if number == 0:
+            continue
+        if not 1 <= number <= len(tasks):
+            print("Задания с таким номером нет.")
+            continue
+
+        task = tasks[number - 1]
+        print("Enter оставляет прежнее значение. Минус убирает предмет или срок.")
+
+        title = input(f"Название [{task['title']}]: ").strip() or task["title"]
+        subject = input(f"Предмет [{task['subject']}]: ").strip() or task["subject"]
+        if subject == "-":
+            subject = "Не указан"
+
+        deadline = read_deadline(task["deadline"])
+        new_tasks = tasks.copy()
+        new_tasks[number - 1] = {
+            **task,
+            "title": title,
+            "subject": subject,
+            "deadline": deadline,
+        }
+
+        try:
+            save_tasks(new_tasks)
+        except OSError:
+            print("Не удалось сохранить изменения.")
+            continue
+
+        tasks = new_tasks
+        print("Задание изменено.")
+
     elif choice == "0":
         break
 
     else:
-        print("Введи 1, 2 или 0.")
+        print("Введи 1, 2, 3 или 0.")
