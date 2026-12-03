@@ -1,9 +1,15 @@
+import csv
 import json
 from datetime import date, datetime
 from pathlib import Path
+from openpyxl import Workbook
+from openpyxl.styles import Font
+from openpyxl.utils import get_column_letter
 
 
 TASKS_FILE = Path(__file__).with_name("tasks.json")
+CSV_FILE = Path(__file__).with_name("tasks.csv")
+EXCEL_FILE = Path(__file__).with_name("tasks.xlsx")
 
 
 def load_tasks():
@@ -29,6 +35,7 @@ def read_deadline(current=None):
 
     while True:
         deadline = input(prompt).strip()
+
         if not deadline:
             return current if current is not None else "Не указан"
         if deadline == "-" and current is not None:
@@ -37,13 +44,13 @@ def read_deadline(current=None):
         try:
             parsed_date = datetime.strptime(deadline, "%d.%m.%Y")
         except ValueError:
-            print("Введи существующую дату, например 09.12.2026.")
+            print("Введи существующую дату.")
             continue
 
         if parsed_date.strftime("%d.%m.%Y") == deadline:
             return deadline
 
-        print("Используй формат ДД.ММ.ГГГГ, например 09.12.2026.")
+        print("Используй формат ДД.ММ.ГГГГ.")
 
 
 def task_status(task):
@@ -69,6 +76,7 @@ def show_tasks(tasks, completed=None, subject=None, overdue=False):
 
     today = date.today()
     shown = False
+
     for number, task in enumerate(tasks, start=1):
         if completed is not None and task.get("completed", False) != completed:
             continue
@@ -112,6 +120,60 @@ def select_task(tasks):
     return number - 1
 
 
+def csv_text(value):
+    if value.lstrip().startswith(("=", "+", "-", "@")):
+        return "'" + value
+    return value
+
+
+def export_tasks(tasks):
+    headers = ["Номер", "Название", "Предмет", "Срок сдачи", "Статус"]
+
+    with CSV_FILE.open("w", encoding="utf-8-sig", newline="") as file:
+        writer = csv.writer(file, delimiter=";")
+        writer.writerow(headers)
+
+        for number, task in enumerate(tasks, start=1):
+            writer.writerow([
+                number,
+                csv_text(task["title"]),
+                csv_text(task["subject"]),
+                csv_text(task["deadline"]),
+                task_status(task),
+            ])
+
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.title = "Учебные задания"
+    sheet.append(headers)
+
+    for number, task in enumerate(tasks, start=1):
+        sheet.append([
+            number,
+            task["title"],
+            task["subject"],
+            task["deadline"],
+            task_status(task),
+        ])
+
+        for cell in sheet[sheet.max_row][1:]:
+            cell.data_type = "s"
+
+    for cell in sheet[1]:
+        cell.font = Font(bold=True)
+
+    for column in sheet.columns:
+        max_length = max(
+            len(str(cell.value)) if cell.value is not None else 0
+            for cell in column
+        )
+
+        column_letter = get_column_letter(column[0].column)
+        sheet.column_dimensions[column_letter].width = max_length + 4
+
+    workbook.save(EXCEL_FILE)
+
+
 try:
     tasks = load_tasks()
 except (OSError, ValueError):
@@ -129,6 +191,7 @@ while True:
     print("6. Показать задания по статусу")
     print("7. Показать задания по предмету")
     print("8. Показать просроченные задания")
+    print("9. Экспортировать задания в CSV и Excel")
     print("0. Выйти")
 
     choice = input("Выбери пункт: ").strip()
@@ -144,12 +207,14 @@ while True:
 
         subject = input("Предмет: ").strip() or "Не указан"
         deadline = read_deadline()
+
         task = {
             "title": title,
             "subject": subject,
             "deadline": deadline,
             "completed": False,
         }
+
         new_tasks = tasks + [task]
 
         try:
@@ -171,11 +236,13 @@ while True:
 
         title = input(f"Название [{task['title']}]: ").strip() or task["title"]
         subject = input(f"Предмет [{task['subject']}]: ").strip() or task["subject"]
+
         if subject == "-":
             subject = "Не указан"
 
         deadline = read_deadline(task["deadline"])
         new_tasks = tasks.copy()
+
         new_tasks[index] = {
             **task,
             "title": title,
@@ -199,6 +266,7 @@ while True:
 
         title = tasks[index]["title"]
         answer = input(f"Удалить «{title}»? (д/н): ").strip().lower()
+
         if answer != "д":
             print("Удаление отменено.")
             continue
@@ -221,7 +289,11 @@ while True:
             continue
 
         task = tasks[index]
-        updated_task = {**task, "completed": not task.get("completed", False)}
+        updated_task = {
+            **task,
+            "completed": not task.get("completed", False),
+        }
+
         new_tasks = tasks.copy()
         new_tasks[index] = updated_task
 
@@ -236,8 +308,10 @@ while True:
 
     elif choice == "6":
         status = input("1 — в работе, 2 — выполнено, 0 — отмена: ").strip()
+
         if status == "0":
             continue
+
         if status not in ("1", "2"):
             print("Введи 1, 2 или 0.")
             continue
@@ -252,8 +326,21 @@ while True:
     elif choice == "8":
         show_tasks(tasks, overdue=True)
 
+    elif choice == "9":
+        if not tasks:
+            print("Нет заданий для экспорта.")
+            continue
+
+        try:
+            export_tasks(tasks)
+        except OSError:
+            print("Не удалось экспортировать задания. Проверь, закрыт ли Excel.")
+            continue
+
+        print("Созданы файлы tasks.csv и tasks.xlsx.")
+
     elif choice == "0":
         break
 
     else:
-        print("Введи 1, 2, 3, 4, 5, 6, 7, 8 или 0.")
+        print("Введи число от 0 до 9.")
