@@ -1,3 +1,4 @@
+import csv
 import json
 import os
 import shutil
@@ -7,6 +8,7 @@ import tempfile
 import unittest
 from datetime import date, timedelta
 from pathlib import Path
+from openpyxl import load_workbook
 
 
 class TaskManagerTests(unittest.TestCase):
@@ -87,8 +89,7 @@ class TaskManagerTests(unittest.TestCase):
     def test_delete_task(self):
         self.run_program([
             "2", "Отчёт", "Физика", "",
-            "4", "1", "д",
-            "0"
+            "4", "1", "д", "0"
         ])
 
         self.assertEqual(self.read_tasks(), [])
@@ -96,8 +97,7 @@ class TaskManagerTests(unittest.TestCase):
     def test_cancel_delete(self):
         self.run_program([
             "2", "Отчёт", "Физика", "",
-            "4", "1", "н",
-            "0"
+            "4", "1", "н", "0"
         ])
 
         self.assertEqual(len(self.read_tasks()), 1)
@@ -105,8 +105,7 @@ class TaskManagerTests(unittest.TestCase):
     def test_complete_task(self):
         self.run_program([
             "2", "Лабораторная", "Физика", "",
-            "5", "1",
-            "0"
+            "5", "1", "0"
         ])
 
         self.assertTrue(self.read_tasks()[0]["completed"])
@@ -114,9 +113,7 @@ class TaskManagerTests(unittest.TestCase):
     def test_reopen_task(self):
         self.run_program([
             "2", "Лабораторная", "Физика", "",
-            "5", "1",
-            "5", "1",
-            "0"
+            "5", "1", "5", "1", "0"
         ])
 
         self.assertFalse(self.read_tasks()[0]["completed"])
@@ -137,8 +134,7 @@ class TaskManagerTests(unittest.TestCase):
         self.run_program([
             "2", "Готовый отчёт", "Физика", "",
             "2", "Новая лабораторная", "Информатика", "",
-            "5", "1",
-            "0"
+            "5", "1", "0"
         ])
 
         output = self.run_program(["6", "2", "0"])
@@ -162,8 +158,7 @@ class TaskManagerTests(unittest.TestCase):
             "2", "Готовый отчёт", "Физика", yesterday,
             "2", "Задание без срока", "Информатика", "",
             "2", "Задание на сегодня", "Физика", today,
-            "5", "3",
-            "0"
+            "5", "3", "0"
         ])
 
         output = self.run_program(["8", "0"])
@@ -177,8 +172,7 @@ class TaskManagerTests(unittest.TestCase):
     def test_invalid_deadline(self):
         output = self.run_program([
             "2", "Лабораторная", "Физика",
-            "31.02.2026", "09.12.2026",
-            "0"
+            "31.02.2026", "09.12.2026", "0"
         ])
 
         self.assertIn("Введи существующую дату", output)
@@ -195,14 +189,76 @@ class TaskManagerTests(unittest.TestCase):
 
     def test_invalid_task_number(self):
         self.run_program([
-            "2", "Отчёт", "Физика", "",
-            "0"
+            "2", "Отчёт", "Физика", "", "0"
         ])
 
         output = self.run_program(["3", "99", "0"])
 
         self.assertIn("Задания с таким номером нет.", output)
         self.assertEqual(len(self.read_tasks()), 1)
+
+    def test_csv_export(self):
+        self.run_program([
+            "2", "Лабораторная работа", "Физика",
+            "09.12.2026", "5", "1", "9", "0"
+        ])
+
+        file = self.folder / "tasks.csv"
+        self.assertTrue(file.exists())
+
+        with file.open(encoding="utf-8-sig", newline="") as stream:
+            rows = list(csv.reader(stream, delimiter=";"))
+
+        self.assertEqual(
+            rows[0],
+            ["Номер", "Название", "Предмет", "Срок сдачи", "Статус"]
+        )
+
+        self.assertEqual(
+            rows[1],
+            ["1", "Лабораторная работа", "Физика",
+             "09.12.2026", "Выполнено"]
+        )
+
+    def test_excel_export(self):
+        self.run_program([
+            "2", "Лабораторная работа", "Физика",
+            "09.12.2026", "9", "0"
+        ])
+
+        file = self.folder / "tasks.xlsx"
+        self.assertTrue(file.exists())
+
+        workbook = load_workbook(file)
+
+        try:
+            sheet = workbook.active
+
+            self.assertEqual(sheet["B2"].value, "Лабораторная работа")
+            self.assertEqual(sheet["C2"].value, "Физика")
+            self.assertEqual(sheet["D2"].value, "09.12.2026")
+            self.assertEqual(sheet["E2"].value, "В работе")
+            self.assertTrue(sheet["A1"].font.bold)
+
+            self.assertGreaterEqual(
+                sheet.column_dimensions["B"].width,
+                len("Лабораторная работа")
+            )
+
+            self.assertGreaterEqual(
+                sheet.column_dimensions["D"].width,
+                len("09.12.2026")
+            )
+
+        finally:
+            workbook.close()
+
+    def test_empty_export(self):
+        output = self.run_program(["9", "0"])
+
+        self.assertIn("Нет заданий для экспорта.", output)
+        self.assertFalse((self.folder / "tasks.csv").exists())
+        self.assertFalse((self.folder / "tasks.xlsx").exists())
 
 
 if __name__ == "__main__":
