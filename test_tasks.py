@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from datetime import date, timedelta
 from pathlib import Path
 
 
@@ -119,6 +120,89 @@ class TaskManagerTests(unittest.TestCase):
         ])
 
         self.assertFalse(self.read_tasks()[0]["completed"])
+
+    def test_filter_by_subject(self):
+        self.run_program([
+            "2", "Лаба по физике", "Физика", "",
+            "2", "Пример по математике", "Математика", "",
+            "0"
+        ])
+
+        output = self.run_program(["7", "физика", "0"])
+
+        self.assertIn("Лаба по физике", output)
+        self.assertNotIn("Пример по математике", output)
+
+    def test_filter_by_status(self):
+        self.run_program([
+            "2", "Готовый отчёт", "Физика", "",
+            "2", "Новая лабораторная", "Информатика", "",
+            "5", "1",
+            "0"
+        ])
+
+        output = self.run_program(["6", "2", "0"])
+
+        self.assertIn("Готовый отчёт", output)
+        self.assertNotIn("Новая лабораторная", output)
+
+        output = self.run_program(["6", "1", "0"])
+
+        self.assertIn("Новая лабораторная", output)
+        self.assertNotIn("Готовый отчёт", output)
+
+    def test_overdue_tasks(self):
+        yesterday = (date.today() - timedelta(days=1)).strftime("%d.%m.%Y")
+        tomorrow = (date.today() + timedelta(days=1)).strftime("%d.%m.%Y")
+        today = date.today().strftime("%d.%m.%Y")
+
+        self.run_program([
+            "2", "Просроченный отчёт", "Физика", yesterday,
+            "2", "Будущий отчёт", "Математика", tomorrow,
+            "2", "Готовый отчёт", "Физика", yesterday,
+            "2", "Задание без срока", "Информатика", "",
+            "2", "Задание на сегодня", "Физика", today,
+            "5", "3",
+            "0"
+        ])
+
+        output = self.run_program(["8", "0"])
+
+        self.assertIn("Просроченный отчёт", output)
+        self.assertNotIn("Будущий отчёт", output)
+        self.assertNotIn("Готовый отчёт", output)
+        self.assertNotIn("Задание без срока", output)
+        self.assertNotIn("Задание на сегодня", output)
+
+    def test_invalid_deadline(self):
+        output = self.run_program([
+            "2", "Лабораторная", "Физика",
+            "31.02.2026", "09.12.2026",
+            "0"
+        ])
+
+        self.assertIn("Введи существующую дату", output)
+        self.assertEqual(
+            self.read_tasks()[0]["deadline"],
+            "09.12.2026"
+        )
+
+    def test_empty_title(self):
+        output = self.run_program(["2", "", "0"])
+
+        self.assertIn("Введи название задания.", output)
+        self.assertFalse((self.folder / "tasks.json").exists())
+
+    def test_invalid_task_number(self):
+        self.run_program([
+            "2", "Отчёт", "Физика", "",
+            "0"
+        ])
+
+        output = self.run_program(["3", "99", "0"])
+
+        self.assertIn("Задания с таким номером нет.", output)
+        self.assertEqual(len(self.read_tasks()), 1)
 
 
 if __name__ == "__main__":
