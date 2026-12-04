@@ -12,11 +12,40 @@ CSV_FILE = Path(__file__).with_name("tasks.csv")
 EXCEL_FILE = Path(__file__).with_name("tasks.xlsx")
 
 
+def validate_tasks(tasks):
+    if not isinstance(tasks, list):
+        raise ValueError("Ожидался список заданий.")
+
+    for task in tasks:
+        if not isinstance(task, dict):
+            raise ValueError("Неверная структура задания.")
+
+        for field in ("title", "subject", "deadline"):
+            if field not in task or not isinstance(task[field], str):
+                raise ValueError("Неверное поле задания.")
+
+            if not task[field].strip():
+                raise ValueError("Пустое поле задания.")
+
+        if not isinstance(task.get("completed", False), bool):
+            raise ValueError("Неверный статус задания.")
+
+        deadline = task["deadline"]
+
+        if deadline != "Не указан":
+            parsed_date = datetime.strptime(deadline, "%d.%m.%Y")
+            if parsed_date.strftime("%d.%m.%Y") != deadline:
+                raise ValueError("Неверный формат даты.")
+
+
 def load_tasks():
     try:
-        return json.loads(TASKS_FILE.read_text(encoding="utf-8"))
+        tasks = json.loads(TASKS_FILE.read_text(encoding="utf-8"))
     except FileNotFoundError:
         return []
+
+    validate_tasks(tasks)
+    return tasks
 
 
 def save_tasks(tasks):
@@ -38,6 +67,7 @@ def read_deadline(current=None):
 
         if not deadline:
             return current if current is not None else "Не указан"
+
         if deadline == "-" and current is not None:
             return "Не указан"
 
@@ -89,6 +119,7 @@ def show_tasks(tasks, completed=None, subject=None, overdue=False):
             f"{number}. {task['title']} | Предмет: {task['subject']} | "
             f"Срок: {task['deadline']} | Статус: {task_status(task)}"
         )
+
         shown = True
 
     if not shown:
@@ -102,6 +133,7 @@ def show_tasks(tasks, completed=None, subject=None, overdue=False):
 
 def select_task(tasks):
     show_tasks(tasks)
+
     if not tasks:
         return None
 
@@ -113,6 +145,7 @@ def select_task(tasks):
 
     if number == 0:
         return None
+
     if not 1 <= number <= len(tasks):
         print("Задания с таким номером нет.")
         return None
@@ -168,8 +201,8 @@ def export_tasks(tasks):
             for cell in column
         )
 
-        column_letter = get_column_letter(column[0].column)
-        sheet.column_dimensions[column_letter].width = max_length + 4
+        letter = get_column_letter(column[0].column)
+        sheet.column_dimensions[letter].width = min(max_length + 4, 255)
 
     workbook.save(EXCEL_FILE)
 
@@ -178,6 +211,7 @@ try:
     tasks = load_tasks()
 except (OSError, ValueError):
     print("Не удалось прочитать tasks.json.")
+    print("Проверь содержимое файла. Исходные данные сохранены.")
     raise SystemExit(1)
 
 
@@ -201,6 +235,7 @@ while True:
 
     elif choice == "2":
         title = input("Название задания: ").strip()
+
         if not title:
             print("Введи название задания.")
             continue
@@ -228,6 +263,7 @@ while True:
 
     elif choice == "3":
         index = select_task(tasks)
+
         if index is None:
             continue
 
@@ -241,6 +277,7 @@ while True:
             subject = "Не указан"
 
         deadline = read_deadline(task["deadline"])
+
         new_tasks = tasks.copy()
 
         new_tasks[index] = {
@@ -261,6 +298,7 @@ while True:
 
     elif choice == "4":
         index = select_task(tasks)
+
         if index is None:
             continue
 
@@ -285,10 +323,12 @@ while True:
 
     elif choice == "5":
         index = select_task(tasks)
+
         if index is None:
             continue
 
         task = tasks[index]
+
         updated_task = {
             **task,
             "completed": not task.get("completed", False),
@@ -320,6 +360,7 @@ while True:
 
     elif choice == "7":
         subject = input("Название предмета (Enter — отмена): ").strip()
+
         if subject:
             show_tasks(tasks, subject=subject)
 
