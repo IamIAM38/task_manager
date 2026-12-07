@@ -99,19 +99,55 @@ def is_overdue(task, today):
     return deadline < today
 
 
-def show_tasks(tasks, completed=None, subject=None, overdue=False):
+def deadline_key(item):
+    number, task = item
+
+    if task["deadline"] == "Не указан":
+        return (1, date.max)
+
+    return (
+        0,
+        datetime.strptime(task["deadline"], "%d.%m.%Y").date()
+    )
+
+
+def show_statistics(tasks):
+    total = len(tasks)
+    completed = sum(1 for task in tasks if task.get("completed", False))
+    remaining = total - completed
+    today = date.today()
+    overdue = sum(1 for task in tasks if is_overdue(task, today))
+
+    percentage = completed / total * 100 if total else 0
+
+    print("\nСтатистика заданий")
+    print(f"Всего заданий: {total}")
+    print(f"Выполнено: {completed}")
+    print(f"В работе: {remaining}")
+    print(f"Просрочено: {overdue}")
+    print(f"Процент выполнения: {percentage:.1f}%")
+
+
+def show_tasks(tasks, completed=None, subject=None, overdue=False,
+               sort_by_deadline=False):
     if not tasks:
         print("Заданий пока нет.")
         return
 
     today = date.today()
     shown = False
+    numbered_tasks = list(enumerate(tasks, start=1))
 
-    for number, task in enumerate(tasks, start=1):
+    if sort_by_deadline:
+        numbered_tasks.sort(key=deadline_key)
+
+    for number, task in numbered_tasks:
         if completed is not None and task.get("completed", False) != completed:
             continue
+
         if subject is not None and task["subject"].casefold() != subject.casefold():
             continue
+
         if overdue and not is_overdue(task, today):
             continue
 
@@ -226,6 +262,8 @@ while True:
     print("7. Показать задания по предмету")
     print("8. Показать просроченные задания")
     print("9. Экспортировать задания в CSV и Excel")
+    print("10. Показать задания по сроку сдачи")
+    print("11. Статистика заданий")
     print("0. Выйти")
 
     choice = input("Выбери пункт: ").strip()
@@ -380,8 +418,14 @@ while True:
 
         print("Созданы файлы tasks.csv и tasks.xlsx.")
 
+    elif choice == "10":
+        show_tasks(tasks, sort_by_deadline=True)
+
+    elif choice == "11":
+        show_statistics(tasks)
+
     elif choice == "0":
         break
 
     else:
-        print("Введи число от 0 до 9.")
+        print("Введи число от 0 до 11.")
