@@ -111,6 +111,23 @@ def deadline_key(item):
     )
 
 
+def show_statistics(tasks):
+    total = len(tasks)
+    completed = sum(1 for task in tasks if task.get("completed", False))
+    remaining = total - completed
+    today = date.today()
+    overdue = sum(1 for task in tasks if is_overdue(task, today))
+
+    percentage = completed / total * 100 if total else 0
+
+    print("\nСтатистика заданий")
+    print(f"Всего заданий: {total}")
+    print(f"Выполнено: {completed}")
+    print(f"В работе: {remaining}")
+    print(f"Просрочено: {overdue}")
+    print(f"Процент выполнения: {percentage:.1f}%")
+
+
 def show_tasks(tasks, completed=None, subject=None, overdue=False,
                sort_by_deadline=False):
     if not tasks:
@@ -246,6 +263,7 @@ while True:
     print("8. Показать просроченные задания")
     print("9. Экспортировать задания в CSV и Excel")
     print("10. Показать задания по сроку сдачи")
+    print("11. Статистика заданий")
     print("0. Выйти")
 
     choice = input("Выбери пункт: ").strip()
@@ -403,8 +421,11 @@ while True:
     elif choice == "10":
         show_tasks(tasks, sort_by_deadline=True)
 
+    elif choice == "11":
+        show_statistics(tasks)
+
     elif choice == "0":
         break
 
     else:
-        print("Введи число от 0 до 10.")
+        print("Введи число от 0 до 11.")
